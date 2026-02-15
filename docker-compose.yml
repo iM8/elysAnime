@@ -1,0 +1,23 @@
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: elysanime-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: password
+      MYSQL_DATABASE: elysanime
+      MYSQL_USER: elysanime
+      MYSQL_PASSWORD: elysanime123
+    ports:
+      - "3306:3306"
+    volumes:
+      - elysanime_mysql_data:/var/lib/mysql
+    command: --default-authentication-plugin=mysql_native_password
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-ppassword"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  elysanime_mysql_data:

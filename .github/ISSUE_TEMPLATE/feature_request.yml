@@ -1,0 +1,36 @@
+name: Feature Request
+description: Suggest an improvement
+title: "[Feature]: "
+labels:
+  - enhancement
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please focus on educational value, maintainability, and legal compliance.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What problem are you trying to solve?
+      placeholder: Describe the pain point.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      description: What should be added or changed?
+      placeholder: Describe your proposal.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives Considered
+      placeholder: What alternatives did you evaluate?
+  - type: textarea
+    id: risks
+    attributes:
+      label: Risks / Compliance Notes
+      description: Mention security, legal, or copyright concerns if any.

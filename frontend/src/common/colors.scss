@@ -1,0 +1,303 @@
+@use 'sass:map';
+
+// Core palette (short and easy-to-remember keys)
+// pri: primary / ink: dark surfaces / txt: text / state: accents
+$palette: (
+  pri: (
+    1: #0ab681,
+    2: #2d8cf0,
+    3: #1c6dc0,
+    4: #a2b9fd,
+  ),
+  ink: (
+    1: #000000,
+    2: #060a11,
+    3: #101218,
+    4: #161921,
+    5: #0b0c0e,
+    6: #111827,
+    7: #0a0a0a,
+    8: #0d0d0d,
+  ),
+  txt: (
+    1: #eef4ff,
+    2: #e0e0e0,
+    3: #c8d2e9,
+    4: #a0a0a0,
+    5: #aaaaaa,
+    6: #999999,
+    7: #dbd173,
+    8: #e6e7ec,
+    9: #d6d07a,
+    10: #e6efff,
+    11: #c8d8f5,
+    12: #9db0d5,
+    13: #dce8ff,
+    14: #8fa4cb,
+    15: #dbe6ff,
+    16: #d3e2ff,
+    17: #9bc0ff,
+    18: #f3ca7a,
+    19: #e9dd87,
+    20: #a8cbff,
+    21: #ffd18f,
+  ),
+  line: (
+    1: #5b7fc2,
+    2: #80a6ff,
+    3: #7a99e1,
+    4: #3358a5,
+    5: #2e59ab,
+  ),
+  state: (
+    1: #ff6d00,
+    2: #e63e3e,
+  ),
+  alphaB: (
+    1: rgba(0, 0, 0, 0.1),
+    2: rgba(0, 0, 0, 0.22),
+    3: rgba(0, 0, 0, 0.3),
+    4: rgba(0, 0, 0, 0.4),
+    5: rgba(0, 0, 0, 0.45),
+    6: rgba(0, 0, 0, 0.5),
+    7: rgba(0, 0, 0, 0.58),
+    8: rgba(0, 0, 0, 0.72),
+    9: rgba(0, 0, 0, 0.9),
+  ),
+  alphaW: (
+    1: rgba(255, 255, 255, 0.08),
+    2: rgba(255, 255, 255, 0.25),
+    3: rgba(255, 255, 255, 0.35),
+    4: rgba(255, 255, 255, 0.42),
+    5: rgba(255, 255, 255, 0.45),
+    6: rgba(255, 255, 255, 0.6),
+    7: rgba(255, 255, 255, 0.74),
+    8: rgba(255, 255, 255, 0.84),
+  ),
+);
+
+$gradients: (
+  card: radial-gradient(120% 140% at 0% 0%, #060a11 0%, #161921 48%, #0b0c0e 100%),
+  hero-overlay: radial-gradient(120% 140% at 0% 0%, #060a11 0%, #161921 48%, #0b0c0e 100%),
+  hero-swiper-mask: radial-gradient(81.59% 46.13% at 88.57% 53.01%, rgba(16, 18, 24, 0) 0%, rgba(16, 18, 24, 0.78) 65.38%, #101218 100%),
+);
+
+$filters: (
+  blur: (
+    10: blur(10px),
+    14: blur(14px),
+    18: blur(18px),
+  ),
+);
+
+@function tone($group, $step) {
+  $group-map: map.get($palette, $group);
+
+  @if $group-map == null {
+    @error "Unknown color group: #{$group}";
+  }
+
+  $value: map.get($group-map, $step);
+
+  @if $value == null {
+    @error "Unknown color step: #{$group}#{$step}";
+  }
+
+  @return $value;
+}
+
+@function tone-alpha($group, $step, $opacity) {
+  @return rgba(tone($group, $step), $opacity);
+}
+
+@mixin emit-vars($map-data) {
+  @each $group, $tones in $map-data {
+    @each $step, $value in $tones {
+      --#{$group}#{$step}: #{$value};
+    }
+  }
+}
+
+@mixin emit-gradients($map-data) {
+  @each $name, $value in $map-data {
+    --#{$name}: #{$value};
+  }
+}
+
+// Optional utility classes (lightweight, non-intrusive)
+@mixin emit-utils($map-data) {
+  @each $group, $tones in $map-data {
+    @each $step, $value in $tones {
+      .bg-#{$group}#{$step} {
+        background-color: var(--#{$group}#{$step});
+      }
+
+      .text-#{$group}#{$step} {
+        color: var(--#{$group}#{$step});
+      }
+
+      .bd-#{$group}#{$step} {
+        border-color: var(--#{$group}#{$step});
+      }
+    }
+  }
+}
+
+@mixin emit-filter-utils($map-data) {
+  @each $name, $tones in $map-data {
+    @each $step, $value in $tones {
+      .#{$name}#{$step} {
+        backdrop-filter: $value;
+      }
+    }
+  }
+}
+
+:root {
+  // 1) Primitive vars for quick use: --pri1 / --ink3 / --txt2 ...
+  @include emit-vars($palette);
+
+  // 2) Gradient vars
+  @include emit-gradients($gradients);
+
+  // 3) Semantic vars for elysAnime (existing pages keep working)
+  --af-bg-body: var(--ink3);
+  --af-bg-layer-1: var(--ink2);
+  --af-bg-layer-2: var(--ink4);
+  --af-bg-layer-3: var(--ink5);
+  --af-bg-elevated: var(--ink6);
+
+  --af-card-gradient: var(--card);
+  --af-hero-overlay: var(--hero-overlay);
+  --af-hero-swiper-mask: var(--hero-swiper-mask);
+
+  --af-card-border: rgb(162 185 253 / 35%);
+  --af-border-soft-10: rgb(162 185 253 / 10%);
+  --af-border-soft-18: rgb(162 185 253 / 18%);
+  --af-border-soft-20: rgb(162 185 253 / 20%);
+  --af-border-soft-22: rgb(162 185 253 / 22%);
+  --af-border-soft-24: rgb(162 185 253 / 24%);
+  --af-border-soft-34: rgb(162 185 253 / 34%);
+  --af-border-soft-46: rgb(162 185 253 / 46%);
+
+  --af-text-main: var(--txt2);
+  --af-text-sub: var(--txt4);
+  --af-text-dim: var(--txt5);
+  --af-text-faint: var(--txt6);
+  --af-text-strong: var(--txt1);
+  --af-text-brand-soft: var(--txt3);
+  --af-text-brand-strong: var(--txt1);
+  --af-text-gold: var(--txt7);
+  --af-header-text: #fff;
+  --af-text-on-dark-42: var(--alphaW4);
+  --af-text-on-dark-60: var(--alphaW6);
+  --af-text-on-dark-74: var(--alphaW7);
+  --af-text-on-dark-84: var(--alphaW8);
+
+  --af-brand: var(--pri2);
+  --af-brand-dark: var(--pri3);
+  --af-brand-soft: rgba(45, 140, 240, 0.15);
+  --af-danger: var(--state2);
+  --af-danger-soft: rgba(230, 62, 62, 0.15);
+  --af-success: var(--pri1);
+  --af-success-soft: rgba(10, 182, 129, 0.16);
+  --af-muted: var(--txt4);
+  --af-muted-soft: rgba(160, 160, 160, 0.15);
+  --af-ink-overlay-22: rgba(0, 0, 0, 0.22);
+  --af-hover-white-6: rgba(255, 255, 255, 0.06);
+
+  --af-glass-header-desktop: rgba(16, 18, 24, 0.58);
+  --af-glass-header-mobile: rgba(16, 18, 24, 0.68);
+  --af-glass-overlay: rgba(16, 18, 24, 0.9);
+  --af-glass-nav: rgba(16, 18, 24, 0.64);
+  --af-glass-footer: rgba(16, 18, 24, 0.82);
+  --af-glass-panel: rgba(11, 14, 19, 0.55);
+  --af-glass-chip: rgba(17, 21, 31, 0.78);
+  --af-glass-input: rgba(9, 12, 19, 0.56);
+  --af-glass-input-mobile: rgba(9, 12, 19, 0.6);
+  --af-glass-icon: rgba(10, 14, 22, 0.65);
+  --af-hover-white-soft: var(--alphaW1);
+  --af-nav-active-bg: rgba(51, 88, 165, 0.48);
+  --af-nav-active-ring: rgba(162, 185, 253, 0.2);
+  --af-nav-search-hover: rgba(46, 89, 171, 0.55);
+  --af-schedule-tab-active: var(--af-header-text);
+  --af-shadow-header: 0 8px 26px rgba(4, 8, 16, 0.4);
+
+  --af-hero-status-done-bg: rgba(31, 42, 68, 0.85);
+  --af-hero-status-done-text: var(--txt17);
+  --af-hero-status-done-border: rgba(91, 127, 194, 0.55);
+
+  --af-hero-status-airing-bg: rgba(47, 38, 15, 0.88);
+  --af-hero-status-airing-text: var(--txt18);
+  --af-hero-status-airing-border: rgba(179, 136, 58, 0.6);
+
+  --af-hero-status-upcoming-bg: rgba(52, 54, 26, 0.88);
+  --af-hero-status-upcoming-text: var(--txt19);
+  --af-hero-status-upcoming-border: rgba(183, 169, 90, 0.6);
+
+  --af-hero-tag-bg: rgba(59, 63, 72, 0.82);
+  --af-hero-tag-text: var(--txt8);
+  --af-hero-dot-active: var(--txt9);
+  --af-hero-dot-idle: var(--alphaW2);
+  --af-hero-dot-idle-hover: var(--alphaW5);
+  --af-hero-poster-border: var(--alphaW1);
+  --af-hero-poster-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+
+  --af-card-shadow-inset: rgba(15, 20, 30, 0.65);
+  --af-card-poster-badge: var(--txt1);
+  --af-card-mask-text-border: var(--alphaW3);
+  --af-card-status-bg: rgba(16, 26, 48, 0.7);
+  --af-card-status-border: rgba(128, 166, 255, 0.4);
+  --af-card-status-done: var(--txt20);
+  --af-card-status-airing-bg: rgba(53, 32, 9, 0.5);
+  --af-card-status-airing-border: rgba(255, 186, 82, 0.45);
+  --af-card-status-airing-text: var(--txt21);
+  --af-card-title: var(--txt10);
+  --af-card-episode: var(--txt11);
+  --af-card-metric: var(--txt12);
+  --af-card-metric-strong: var(--txt13);
+  --af-card-metric-sub: var(--txt14);
+  --af-card-star: var(--txt15);
+  --af-card-tag-bg: rgba(45, 60, 96, 0.74);
+  --af-card-tag-text: var(--txt16);
+  --af-card-tag-border: rgba(122, 153, 225, 0.22);
+  --af-card-badge-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+  --af-card-motion-glow: rgba(162, 185, 253, 0.2);
+  --af-card-motion-border: rgba(128, 166, 255, 0.56);
+  --af-card-motion-shadow: rgba(2, 7, 18, 0.62);
+  --af-cover-skeleton-base: rgba(148, 173, 226, 0.12);
+  --af-cover-skeleton-highlight: rgba(214, 230, 255, 0.22);
+  --af-cover-fade-duration: 320ms;
+  --af-cover-fade-delay: 200ms;
+  --af-cover-shimmer-duration: 1.2s;
+
+  --af-accent-update: var(--state1);
+  --af-accent-new: var(--state2);
+
+  --af-scroll-track: var(--ink7);
+  --af-scroll-thumb: #444;
+  --af-scroll-thumb-hover: var(--af-brand);
+
+  --af-shadow-sm: 0 1px 4px rgba(0, 0, 0, 0.3);
+  --af-shadow-md: 0 4px 12px rgba(0, 0, 0, 0.4);
+
+  // Keep backward compatibility for existing gradient references
+  --background-100: var(--af-bg-layer-2);
+}
+
+@include emit-utils($palette);
+@include emit-filter-utils($filters);
+
+@each $name, $value in $gradients {
+  .bg-#{$name} {
+    background: var(--#{$name});
+  }
+}
+
+.card-base,
+.anime-card-shell {
+  background-color: var(--af-bg-layer-2);
+  background-image: var(--af-card-gradient);
+  background-repeat: no-repeat;
+  background-size: cover;
+}

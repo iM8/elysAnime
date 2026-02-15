@@ -1,0 +1,472 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum WorkflowStatus {
+  INGESTING
+  PENDING_REVIEW
+  PUBLISHED
+  BLOCKED
+}
+
+enum ResourceStatus {
+  NONE
+  PARTIAL
+  READY
+  NEEDS_REVIEW
+}
+
+enum ResourceProtocol {
+  MAC_CMS
+}
+
+enum ResourceCandidateDecision {
+  AUTO_BOUND
+  PENDING_REVIEW
+  REJECTED
+}
+
+enum ResourceMatchJobMode {
+  SINGLE
+  BATCH
+}
+
+enum ResourceMatchJobStatus {
+  PENDING
+  RUNNING
+  DONE
+  FAILED
+  PARTIAL
+}
+
+enum ResourceMatchItemStatus {
+  PENDING
+  RUNNING
+  SUCCESS
+  FAILED
+  NEEDS_REVIEW
+  NO_MATCH
+}
+
+enum ContentIngestJobMode {
+  IDS
+  KEYWORD
+  CATALOG
+  REGION
+  YEAR
+  RECENT
+}
+
+enum ContentIngestJobStatus {
+  PENDING
+  RUNNING
+  DONE
+  FAILED
+  PARTIAL
+}
+
+enum ContentIngestItemStatus {
+  PENDING
+  RUNNING
+  SUCCESS
+  FAILED
+}
+
+enum ContentIngestItemResult {
+  CREATED
+  UPDATED
+  NONE
+}
+
+model User {
+  id                String             @id @default(cuid())
+  email             String             @unique
+  username          String             @unique
+  passwordHash      String             @map("password_hash")
+  status            String             @default("ACTIVE")
+  createdAt         DateTime           @default(now()) @map("created_at")
+  updatedAt         DateTime           @updatedAt @map("updated_at")
+  roles             UserRole[]
+  refreshTokens     RefreshToken[]
+  inviteCodesCreated InviteCode[]      @relation("InviteCodeCreatedBy")
+  inviteCodesUsed   InviteCode[]       @relation("InviteCodeUsedBy")
+  auditLogs         AuditLog[]
+  matchJobsTriggered ResourceMatchJob[] @relation("ResourceMatchJobTriggeredBy")
+  ingestJobsTriggered ContentIngestJob[] @relation("ContentIngestJobTriggeredBy")
+  resourceApisCreated ResourceApi[]    @relation("ResourceApiCreatedBy")
+  resourceApisUpdated ResourceApi[]    @relation("ResourceApiUpdatedBy")
+  watchHistories      WatchHistory[]
+
+  @@map("users")
+}
+
+model WatchHistory {
+  id              String   @id @default(cuid())
+  userId          String   @map("user_id")
+  animeId         String   @map("anime_id")
+  provider        String   @default("")
+  sourceIndex     Int      @default(0) @map("source_index")
+  episodeIndex    Int      @default(0) @map("episode_index")
+  title           String   @default("")
+  cover           String   @default("")
+  episodeTitle    String   @default("") @map("episode_title")
+  lastEpisodeNumber Int    @default(0) @map("last_episode_number")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, animeId], map: "watch_history_user_anime_unique")
+  @@index([userId, updatedAt], map: "watch_history_user_updated_idx")
+  @@map("watch_histories")
+}
+
+model Role {
+  id              String           @id @default(cuid())
+  code            String           @unique
+  name            String
+  description     String           @default("")
+  createdAt       DateTime         @default(now()) @map("created_at")
+  updatedAt       DateTime         @updatedAt @map("updated_at")
+  users           UserRole[]
+  rolePermissions RolePermission[]
+
+  @@map("roles")
+}
+
+model Permission {
+  id              String           @id @default(cuid())
+  key             String           @unique
+  name            String
+  description     String           @default("")
+  createdAt       DateTime         @default(now()) @map("created_at")
+  updatedAt       DateTime         @updatedAt @map("updated_at")
+  rolePermissions RolePermission[]
+
+  @@map("permissions")
+}
+
+model UserRole {
+  userId    String  @map("user_id")
+  roleId    String  @map("role_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role      Role    @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([userId, roleId])
+  @@map("user_roles")
+}
+
+model RolePermission {
+  roleId       String     @map("role_id")
+  permissionId String     @map("permission_id")
+  createdAt    DateTime   @default(now()) @map("created_at")
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model InviteCode {
+  id          String    @id @default(cuid())
+  code        String    @unique
+  status      String    @default("ACTIVE")
+  maxUses     Int       @default(1) @map("max_uses")
+  usedCount   Int       @default(0) @map("used_count")
+  expiresAt   DateTime? @map("expires_at")
+  createdById String?   @map("created_by_id")
+  usedById    String?   @map("used_by_id")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+  createdBy   User?     @relation("InviteCodeCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  usedBy      User?     @relation("InviteCodeUsedBy", fields: [usedById], references: [id], onDelete: SetNull)
+
+  @@map("invite_codes")
+}
+
+model RefreshToken {
+  id         String    @id @default(cuid())
+  userId     String    @map("user_id")
+  tokenHash  String    @map("token_hash")
+  expiresAt  DateTime  @map("expires_at")
+  revokedAt  DateTime? @map("revoked_at")
+  createdAt  DateTime  @default(now()) @map("created_at")
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId], map: "refresh_tokens_user_idx")
+  @@map("refresh_tokens")
+}
+
+model AuditLog {
+  id         String    @id @default(cuid())
+  userId     String?   @map("user_id")
+  action     String
+  resource   String
+  resourceId String    @default("") @map("resource_id")
+  detail     Json?
+  createdAt  DateTime  @default(now()) @map("created_at")
+  user       User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt], map: "audit_logs_created_idx")
+  @@map("audit_logs")
+}
+
+model AnimeSubject {
+  id            String          @id @default(cuid())
+  bangumiId     String          @unique @map("bangumi_id")
+  title         String
+  originalTitle String          @default("") @map("original_title")
+  cover         String          @default("")
+  remarks       String          @default("")
+  episodes      Int             @default(0)
+  totalEpisodes Int             @default(0) @map("total_episodes")
+  isFinished    Boolean         @default(false) @map("is_finished")
+  updateTime    DateTime?       @map("update_time")
+  typeName      String          @default("") @map("type_name")
+  platform      String          @default("")
+  area          String          @default("")
+  year          String          @default("")
+  score         String          @default("")
+  rank          Int             @default(0)
+  views         Int             @default(0)
+  genres        Json?
+  summary       String?         @db.Text
+  content       String?         @db.Text
+  actor         String?         @db.Text
+  director      String?         @db.Text
+  aliases       Json?
+  workflowStatus WorkflowStatus @default(PENDING_REVIEW) @map("workflow_status")
+  hasResource   Boolean         @default(false) @map("has_resource")
+  resourceStatus ResourceStatus @default(NONE) @map("resource_status")
+  lastMatchAt   DateTime?       @map("last_match_at")
+  publishedAt   DateTime?       @map("published_at")
+  createdAt     DateTime        @default(now()) @map("created_at")
+  updatedAt     DateTime        @updatedAt @map("updated_at")
+
+  columnItems      ColumnItem[]
+  providerMatches  ProviderMatch[]
+  playSources      PlaySource[]
+  jobItems         ResourceMatchJobItem[]
+  candidates       ResourceCandidate[]
+  ingestJobItems   ContentIngestJobItem[]
+
+  @@index([workflowStatus, updatedAt], map: "anime_workflow_updated_idx")
+  @@index([year, area, isFinished], map: "anime_year_area_finished_idx")
+  @@map("anime_subjects")
+}
+
+model Column {
+  id              String      @id @default(cuid())
+  name            String
+  slug            String      @unique
+  description     String      @default("")
+  enabled         Boolean     @default(true)
+  sortOrder       Int         @default(0) @map("sort_order")
+  allowNoResource Boolean     @default(true) @map("allow_no_resource")
+  createdAt       DateTime    @default(now()) @map("created_at")
+  updatedAt       DateTime    @updatedAt @map("updated_at")
+  items           ColumnItem[]
+
+  @@index([enabled, sortOrder], map: "columns_enabled_sort_idx")
+  @@map("columns")
+}
+
+model ColumnItem {
+  columnId   String    @map("column_id")
+  animeId    String    @map("anime_id")
+  pinned     Boolean   @default(false)
+  sortOrder  Int       @default(0) @map("sort_order")
+  publishAt  DateTime? @map("publish_at")
+  createdAt  DateTime  @default(now()) @map("created_at")
+  updatedAt  DateTime  @updatedAt @map("updated_at")
+  column     Column    @relation(fields: [columnId], references: [id], onDelete: Cascade)
+  anime      AnimeSubject @relation(fields: [animeId], references: [id], onDelete: Cascade)
+
+  @@id([columnId, animeId])
+  @@index([columnId, sortOrder, pinned], map: "column_items_col_sort_pin_idx")
+  @@map("column_items")
+}
+
+model ResourceApi {
+  id          String           @id @default(cuid())
+  name        String
+  protocol    ResourceProtocol @default(MAC_CMS)
+  baseUrl     String           @map("base_url")
+  enabled     Boolean          @default(true)
+  priority    Int              @default(100)
+  headersJson Json?            @map("headers_json")
+  timeoutMs   Int              @default(12000) @map("timeout_ms")
+  createdById String?          @map("created_by_id")
+  updatedById String?          @map("updated_by_id")
+  createdAt   DateTime         @default(now()) @map("created_at")
+  updatedAt   DateTime         @updatedAt @map("updated_at")
+  createdBy   User?            @relation("ResourceApiCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  updatedBy   User?            @relation("ResourceApiUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  providerMatches ProviderMatch[]
+  candidates  ResourceCandidate[]
+  playSources PlaySource[]
+
+  @@index([enabled, priority], map: "resource_api_enabled_priority_idx")
+  @@map("resource_apis")
+}
+
+model ProviderMatch {
+  id          String      @id @default(cuid())
+  animeId     String      @map("anime_id")
+  apiId       String      @map("api_id")
+  score       Int         @default(0)
+  vodId       String      @default("") @map("vod_id")
+  title       String      @default("")
+  remarks     String      @default("")
+  sourceCount Int         @default(0) @map("source_count")
+  matchedAt   DateTime    @default(now()) @map("matched_at")
+  anime       AnimeSubject @relation(fields: [animeId], references: [id], onDelete: Cascade)
+  api         ResourceApi @relation(fields: [apiId], references: [id], onDelete: Cascade)
+  playSources PlaySource[]
+  candidates  ResourceCandidate[]
+
+  @@unique([animeId, apiId], map: "provider_matches_anime_api_unique")
+  @@map("provider_matches")
+}
+
+model PlaySource {
+  id              String       @id @default(cuid())
+  animeId         String       @map("anime_id")
+  providerMatchId String?      @map("provider_match_id")
+  apiId           String?      @map("api_id")
+  name            String
+  sourceIndex     Int          @default(0) @map("source_index")
+  providerName    String       @default("") @map("provider_name")
+  providerVodId   String       @default("") @map("provider_vod_id")
+  createdAt       DateTime     @default(now()) @map("created_at")
+  updatedAt       DateTime     @updatedAt @map("updated_at")
+  anime           AnimeSubject @relation(fields: [animeId], references: [id], onDelete: Cascade)
+  providerMatch   ProviderMatch? @relation(fields: [providerMatchId], references: [id], onDelete: SetNull)
+  api             ResourceApi? @relation(fields: [apiId], references: [id], onDelete: SetNull)
+  episodes        PlayEpisode[]
+
+  @@index([animeId, sourceIndex], map: "play_source_anime_idx")
+  @@map("play_sources")
+}
+
+model PlayEpisode {
+  id           String     @id @default(cuid())
+  playSourceId String     @map("play_source_id")
+  episodeIndex Int        @default(0) @map("episode_index")
+  title        String
+  playUrl      String     @map("play_url")
+  createdAt    DateTime   @default(now()) @map("created_at")
+  updatedAt    DateTime   @updatedAt @map("updated_at")
+  playSource   PlaySource @relation(fields: [playSourceId], references: [id], onDelete: Cascade)
+
+  @@index([playSourceId, episodeIndex], map: "play_episode_source_idx")
+  @@map("play_episodes")
+}
+
+model ResourceMatchJob {
+  id          String               @id @default(cuid())
+  triggeredById String?            @map("triggered_by_id")
+  mode        ResourceMatchJobMode
+  status      ResourceMatchJobStatus @default(PENDING)
+  apiIdsJson  Json?                @map("api_ids_json")
+  totalItems  Int                  @default(0) @map("total_items")
+  successItems Int                 @default(0) @map("success_items")
+  failedItems Int                  @default(0) @map("failed_items")
+  startedAt   DateTime?            @map("started_at")
+  finishedAt  DateTime?            @map("finished_at")
+  createdAt   DateTime             @default(now()) @map("created_at")
+  updatedAt   DateTime             @updatedAt @map("updated_at")
+  triggeredBy User?                @relation("ResourceMatchJobTriggeredBy", fields: [triggeredById], references: [id], onDelete: SetNull)
+  items       ResourceMatchJobItem[]
+
+  @@index([status, createdAt], map: "resource_job_status_created_idx")
+  @@map("resource_match_jobs")
+}
+
+model ResourceMatchJobItem {
+  id           String               @id @default(cuid())
+  jobId        String               @map("job_id")
+  animeId      String               @map("anime_id")
+  status       ResourceMatchItemStatus @default(PENDING)
+  bestScore    Int                  @default(0) @map("best_score")
+  bestApiId    String?              @map("best_api_id")
+  errorMessage String?              @db.Text @map("error_message")
+  processedAt  DateTime?            @map("processed_at")
+  createdAt    DateTime             @default(now()) @map("created_at")
+  updatedAt    DateTime             @updatedAt @map("updated_at")
+  job          ResourceMatchJob     @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  anime        AnimeSubject         @relation(fields: [animeId], references: [id], onDelete: Cascade)
+
+  @@index([jobId], map: "resource_job_item_job_idx")
+  @@map("resource_match_job_items")
+}
+
+model ResourceCandidate {
+  id              String                    @id @default(cuid())
+  animeId         String                    @map("anime_id")
+  apiId           String                    @map("api_id")
+  providerMatchId String?                   @map("provider_match_id")
+  score           Int                       @default(0)
+  vodId           String                    @default("") @map("vod_id")
+  title           String                    @default("")
+  remarks         String                    @default("")
+  sourceCount     Int                       @default(0) @map("source_count")
+  decision        ResourceCandidateDecision @default(PENDING_REVIEW)
+  createdAt       DateTime                  @default(now()) @map("created_at")
+  updatedAt       DateTime                  @updatedAt @map("updated_at")
+  anime           AnimeSubject              @relation(fields: [animeId], references: [id], onDelete: Cascade)
+  api             ResourceApi               @relation(fields: [apiId], references: [id], onDelete: Cascade)
+  providerMatch   ProviderMatch?            @relation(fields: [providerMatchId], references: [id], onDelete: SetNull)
+
+  @@index([decision, createdAt], map: "resource_candidate_decision_created_idx")
+  @@map("resource_candidates")
+}
+
+model ContentIngestJob {
+  id             String               @id @default(cuid())
+  triggeredById  String?              @map("triggered_by_id")
+  mode           ContentIngestJobMode
+  status         ContentIngestJobStatus @default(PENDING)
+  sourcePayload  Json?                @map("source_payload")
+  totalItems     Int                  @default(0) @map("total_items")
+  completedItems Int                  @default(0) @map("completed_items")
+  successItems   Int                  @default(0) @map("success_items")
+  failedItems    Int                  @default(0) @map("failed_items")
+  createdItems   Int                  @default(0) @map("created_items")
+  updatedItems   Int                  @default(0) @map("updated_items")
+  startedAt      DateTime?            @map("started_at")
+  finishedAt     DateTime?            @map("finished_at")
+  createdAt      DateTime             @default(now()) @map("created_at")
+  updatedAt      DateTime             @updatedAt @map("updated_at")
+  triggeredBy    User?                @relation("ContentIngestJobTriggeredBy", fields: [triggeredById], references: [id], onDelete: SetNull)
+  items          ContentIngestJobItem[]
+
+  @@index([status, createdAt], map: "content_ingest_job_status_created_idx")
+  @@map("content_ingest_jobs")
+}
+
+model ContentIngestJobItem {
+  id           String                @id @default(cuid())
+  jobId        String                @map("job_id")
+  bangumiId    String                @map("bangumi_id")
+  animeId      String?               @map("anime_id")
+  status       ContentIngestItemStatus @default(PENDING)
+  result       ContentIngestItemResult @default(NONE)
+  retryCount   Int                   @default(0) @map("retry_count")
+  errorMessage String?               @db.Text @map("error_message")
+  processedAt  DateTime?             @map("processed_at")
+  createdAt    DateTime              @default(now()) @map("created_at")
+  updatedAt    DateTime              @updatedAt @map("updated_at")
+  job          ContentIngestJob      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  anime        AnimeSubject?         @relation(fields: [animeId], references: [id], onDelete: SetNull)
+
+  @@index([jobId], map: "content_ingest_item_job_idx")
+  @@index([animeId], map: "content_ingest_item_anime_idx")
+  @@index([status], map: "content_ingest_item_status_idx")
+  @@map("content_ingest_job_items")
+}

@@ -1,0 +1,10 @@
+{
+  "name": "elysanime-workspace",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "dev:all": "./scripts/dev-all.sh",
+    "dev:full": "./scripts/dev-full.sh",
+    "db:down": "./scripts/db-down.sh"
+  }
+}
